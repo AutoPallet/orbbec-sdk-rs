@@ -15,7 +15,7 @@ exclude = [
 ]
 
 [dependencies]
-nalgebra = { version = "0.34", optional = true }
+nalgebra = { version = "0.35", optional = true }
 
 [build-dependencies]
 cmake = "0.1"
@@ -24,7 +24,7 @@ codegen = { path = "codegen", optional = true }
 [dev-dependencies]
 colorous = "1.0.16"
 rerun = "0.31"
-nalgebra = "0.34"
+nalgebra = "0.35"
 clap = { version = "4.5", features = ["derive"] }
 anyhow = "1.0"
 

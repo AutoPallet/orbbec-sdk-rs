@@ -57,7 +57,14 @@ fn main() {
     let bin_folder = "lib";
 
     let bin_dir = dst.join(bin_folder);
-    let target_dir = dst.join("../../../");
+    // The profile directory, which holds the binaries. OUT_DIR is `<profile>/build/<pkg>-<hash>/out`,
+    // or `<profile>/build/<pkg>/<hash>/out` in cargo's newer build directory layout.
+    let target_dir = out
+        .ancestors()
+        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))
+        .and_then(Path::parent)
+        .expect("OUT_DIR should be inside a `build` directory")
+        .to_path_buf();
 
     // Copy extension directory to target_dir
     let extensions_dir = bin_dir.join("extensions");

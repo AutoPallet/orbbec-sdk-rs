@@ -101,15 +101,24 @@ fn main() {
         }
     }
 
-    // Copy libraries to target directory
+    // Put the libraries next to the binaries. On Linux this links every name of the library,
+    // including the soname (`libOrbbecSDK.so.2`) that binaries load, so a binary linked with an
+    // `$ORIGIN` rpath finds it without `LD_LIBRARY_PATH`.
     for entry in std::fs::read_dir(&bin_dir).unwrap() {
         let entry = entry.unwrap();
         let path = entry.path();
+        let file_name = path.file_name().unwrap();
+        let dest = target_dir.join(file_name);
+
+        #[cfg(target_os = "linux")]
+        if file_name.to_string_lossy().contains(".so") {
+            link_into_target_dir(&path, &target_dir, &dest);
+            continue;
+        }
+
         if let Some(ext) = path.extension()
             && (ext == "dll" || ext == "so" || ext == "dylib")
         {
-            let file_name = path.file_name().unwrap();
-            let dest = target_dir.join(file_name);
             std::fs::copy(&path, &dest).expect("Failed to copy library file");
         }
     }
@@ -143,6 +152,31 @@ fn main() {
             target,
         });
     }
+}
+
+/// Points `dest` at `library` with a symlink relative to `target_dir`, so the link survives moving
+/// the target directory. Replaces whatever is at `dest` atomically, including a regular file.
+#[cfg(target_os = "linux")]
+fn link_into_target_dir(library: &Path, target_dir: &Path, dest: &Path) {
+    let target_dir = target_dir.canonicalize().unwrap();
+    // Resolve only the directory: `library` may itself be a symlink to another of its names.
+    let library = library
+        .parent()
+        .unwrap()
+        .canonicalize()
+        .unwrap()
+        .join(library.file_name().unwrap());
+    let relative = library
+        .strip_prefix(&target_dir)
+        .expect("OUT_DIR should be inside the target directory");
+    let staged = target_dir.join(format!(
+        ".{}.{}",
+        dest.file_name().unwrap().to_string_lossy(),
+        std::process::id()
+    ));
+    let _ = fs::remove_file(&staged);
+    std::os::unix::fs::symlink(relative, &staged).expect("Failed to link library file");
+    fs::rename(&staged, dest).expect("Failed to link library file");
 }
 
 /// Makes `dst` match `src` without changing the mtimes of files whose contents match.
